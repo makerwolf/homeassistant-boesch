@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [2026.12.0] – Alarmzustand, Verdichter-Blockierung & WEZ-Laufzeiten
+
 - **Feine Heizkurve:** Während der Warmwasserbereitung wird der Festwert jetzt
   weiter der Außentemperatur nachgeführt (bisher pausierte die Kurve). Nach
   der Ladung stimmt der Vorlauf-Soll damit sofort, statt erst über die Rampe
