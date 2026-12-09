@@ -212,6 +212,9 @@
       },
       "hb_hk1_sofort_anhebung": {
         "name": "HK1 Sofort-Anhebung"
+      },
+      "hb_stoersollwert_heizen": {
+        "name": "Störsollwert Heizen"
       }
     },
     "select": {
@@ -594,6 +597,30 @@
       },
       "hb_hk1_fein_festwert": {
         "name": "HK1 berechneter Festwert"
+      },
+      "wpm_alarmzustand": {
+        "name": "Alarmzustand",
+        "state": {
+          "none": "Keine Alarme",
+          "info": "Info",
+          "warning": "Warnung",
+          "error": "Fehler"
+        }
+      },
+      "wanda_verdichter_blockierung": {
+        "name": "Verdichter-Blockierung",
+        "state": {
+          "none": "Keine Blockierung",
+          "source_high_heating": "Lufteintritt zu warm (Heizen)",
+          "source_low_heating": "Lufteintritt zu kalt (Heizen)",
+          "return_high_heating": "Rücklauf zu warm (Heizen)",
+          "return_low_heating": "Rücklauf zu kalt (Heizen)",
+          "source_high_cooling": "Lufteintritt zu warm (Kühlen)",
+          "source_low_cooling": "Lufteintritt zu kalt (Kühlen)",
+          "return_high_cooling": "Rücklauf zu warm (Kühlen)",
+          "return_low_cooling": "Rücklauf zu kalt (Kühlen)",
+          "low_flow": "Zu geringer Durchfluss Ladekreis"
+        }
       }
     },
     "switch": {

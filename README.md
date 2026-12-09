@@ -42,7 +42,8 @@ einem zentralen, datengetriebenen Registermodell.
 - **Webinterface (optional)**: Einstellungen, die per Modbus fehlen, über das
   Webinterface der Wärmepumpe (Kermi x-center): Heizmodus HK1
   (Außentemperaturkurve / Festwert / Aus), Festwert Heizen und Kühlen, die
-  Stützpunkte von Heiz- und Kühlkurve, Mischer-Öffnung, Saison-Außentemperatur,
+  Stützpunkte von Heiz- und Kühlkurve, Störsollwert Heizen, Mischer-Öffnung,
+  Saison-Außentemperatur, Verdichter-Blockierung, Alarmzustand,
   Anwesenheitsstatus und Softwareupdate-Status – optional
   auch hochauflösende Leistungswerte (0,01 statt 0,1 kW) für genauere
   Energiezähler und eine **feine Heizkurve** in 0,1-K-Schritten, die Home
@@ -114,7 +115,7 @@ Zwei Geräte im Device-Registry: **Bösch WANDA** und **Bösch Hydrobox**. Die
 benennt bestehende Entities per Migration einmalig um; Historie und
 Langzeitstatistik bleiben dabei erhalten.
 
-Mit Web-Passwort kommen dazu (Hydrobox bzw. drittes Gerät **Bösch
+Mit Web-Passwort kommen dazu (Hydrobox, WANDA bzw. drittes Gerät **Bösch
 Wärmepumpenmanager**):
 
 | Entity | Inhalt |
@@ -124,8 +125,11 @@ Wärmepumpenmanager**):
 | `number.boesch_hb_hk1_festwert_kuehlen` | Konstanter Sollwert Kühlen (5–30 °C, 0,1 K) |
 | `number.boesch_hb_hk1_heizkurve_m20` … `_p20` | Vorlauf-Sollwert bei −20 … +20 °C Außentemperatur (9 Stützpunkte, 0–65 °C, ganze Grad) |
 | `number.boesch_hb_hk1_kuehlkurve_p15` … `_p40` | Kühl-Vorlauf-Sollwert bei 15 / 25 / 30 / 35 / 40 °C Außentemperatur (5 Stützpunkte, 5–30 °C, ganze Grad) |
+| `number.boesch_hb_stoersollwert_heizen` | Störsollwert Heizen: Puffer-Soll, solange die Wärmepumpe auf Störung ist (0–85 °C, ganze Grad) – niedriger als üblich wählen, damit ein Ausfall auffällt |
 | `sensor.boesch_hb_hk1_mischer` | Mischer-Öffnung HK1 (%) |
 | `sensor.boesch_hb_saison_aussentemperatur` | Außentemperatur, nach der die Saisonumschaltung (Sommer/Winter/Kühlen) schaltet |
+| `sensor.boesch_wanda_verdichter_blockierung` | Grund einer Verdichter-Blockierung (Keine / Lufteintritt bzw. Rücklauf zu warm/kalt beim Heizen oder Kühlen / zu geringer Durchfluss Ladekreis) |
+| `sensor.boesch_wpm_alarmzustand` | Alarmzustand der Anlage: Keine Alarme / Info / Warnung / Fehler |
 | `switch.boesch_wpm_anwesenheit` | Anwesenheitsstatus des Wärmepumpenmanagers (an = anwesend) |
 | `sensor.boesch_wpm_update_status` | Softwareupdate-Status (Aktuell / Neue Version verfügbar / Wird heruntergeladen / …), Diagnose |
 | `sensor.boesch_wpm_update_fortschritt` | Download-Fortschritt eines Updates (%), Diagnose |

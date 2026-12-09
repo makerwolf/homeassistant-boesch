@@ -12,6 +12,13 @@
 - **Externer Wärmeerzeuger:** neue Laufzeit-Sensoren für Ext. WEZ 1-1 und 1-2
   (Hydrobox-Register 302/303), eingeblendet mit „Externer Wärmeerzeuger
   vorhanden“.
+- **Webinterface:** neue Entities (brauchen das Web-Passwort):
+  - *Alarmzustand* des Wärmepumpenmanagers (Keine Alarme / Info / Warnung /
+    Fehler) – auch für Benachrichtigungen geeignet.
+  - *Verdichter-Blockierung* der WANDA: zeigt den Grund, wenn der Status auf
+    „Blockiert“ steht (z. B. Rücklauf zu warm, zu geringer Durchfluss).
+  - *Störsollwert Heizen* (Hydrobox): Puffer-Soll, solange die Wärmepumpe auf
+    Störung steht – einstellbar.
 
 ## [2026.11.4] – Feine Heizkurve & Heizkurven-Karte
 

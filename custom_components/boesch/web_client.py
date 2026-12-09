@@ -36,8 +36,12 @@ DP_HK1_COOLING_CURVE = "b8555de8-2a45-4d7a-bbf4-005104c8c798"
 DP_HK1_MIXER_POSITION = "8589b3a8-716c-484b-ba07-6039544b795f"
 # Außentemperatur, nach der die Saisonumschaltung (Sommer/Winter/Kühlen) schaltet.
 DP_SEASON_OUTDOOR_TEMPERATURE = "e0ed80e9-ec5a-4c5e-941e-f4430448cb27"
+# Störsollwert Heizen: Puffer-Soll, solange die Wärmepumpe auf Störung steht.
+DP_ERROR_SETPOINT_HEATING = "10ee5405-c612-416f-a5a0-a5501d2891e5"
 # Wärmepumpenmanager
 DP_SYSTEM_IS_PRESENT = "55fe1ecb-47f1-4ebf-852f-d9d169042e49"
+# Alarmzustand der Anlage (0 keine Alarme, 1 Info, 2 Warnung, 3 Fehler).
+DP_GLOBAL_ALARM = "13ac9828-9ceb-418c-a084-2ac24a5e7866"
 # Seite "System-Einstellungen / Update" (nur lesen). Achtung: die Web-UI
 # startet beim Öffnen dieser Seite das Update selbst (schreibt
 # InitiateApplicationUpdate), sobald der Status != 0 ist - das tun wir nie.
@@ -54,6 +58,8 @@ DP_POWER_ELECTRIC = "45111410-984c-4dcf-beab-acc8a81b376e"
 DP_POWER_ELECTRIC_HEATING = "db8a9dc7-d764-417c-acac-a9997ac49140"
 DP_POWER_ELECTRIC_TWE = "54a9e57b-7739-42cd-bd5d-477d650488ba"
 DP_POWER_ELECTRIC_COOLING = "756bd7b5-7871-43a3-9bab-6c26c1d88b5c"
+# Grund einer Verdichter-Blockierung (0-9); Modbus W 200 zeigt nur "blockiert".
+DP_COMPRESSOR_BLOCK_STATE = "6d312721-a1f0-46a7-9cee-8dbeb0fb77f3"
 
 # .NET-Typnamen, die die API zum Deserialisieren von Schreibwerten erwartet.
 TYPE_INT32 = "BMS.Shared.DatapointCore.DatapointValue`1[[System.Int32, mscorlib]], BMS.Shared"

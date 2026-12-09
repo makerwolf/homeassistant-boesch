@@ -130,8 +130,20 @@ Release:
 ## Webinterface (Kermi x-center)
 
 Das Bösch-Webinterface ist ein **Kermi x-center** („Wärmepumpenmanager
-RW60“, Firmware IFM 1.6.5.44), ausgewertet per HAR-Mitschnitt (`captures/`,
-gitignored; Aufnahme mit `har-capture get <ip> --patterns network-device`).
+RW60“, Firmware IFM 1.6.5.44, seit 2026-12 1.6.5.94; WANDA 1.1.2.40),
+ausgewertet per HAR-Mitschnitt (`captures/`, gitignored; Aufnahme mit
+`PLAYWRIGHT_BROWSERS_PATH=~/Library/Caches/ms-playwright har-capture get <ip>
+--patterns network-device` – ohne die Variable sucht har-capture Chromium auf
+macOS in `~/.cache` und will neu laden; Installation `pipx install
+'har-capture[cli,capture]'`). Beim Durchklicken schreibt die Web-UI teils
+selbst Werte (2026-12-08: Parallelverschiebung, Störsollwert, Backup) →
+danach prüfen.
+
+Firmware-Update 1.6.5.44 → 1.6.5.94 (Mitschnitte 2026-11-02/2026-12-08,
+`wellknown-datapoints.js` verglichen): alle bekannten IDs unverändert; neu sind
+nur EEBUS (35), LFP-Batterie (11), `EcoIDU_HeaterMaxElectricalPower1/2`,
+`…OilreturnActive` – keiner davon liefert an unserer Anlage Werte (live
+geprüft); `Quarzit_*` sind nur Aliasnamen bestehender IDs.
 Optional per Web-Passwort im Setup oder später unter Optionen → „Webinterface“
 (gespeichert in den Optionen); Client in
 `web_client.py`, read-only Test ohne HA: `scripts/web_probe.py --host <ip>`.
@@ -148,7 +160,9 @@ Optional per Web-Passwort im Setup oder später unter Optionen → „Webinterfa
 Eingebunden (nur was Modbus nicht hat): Heizmodus HK1 (Kurve/Festwert/Aus),
 Festwert Heizen und Kühlen HK1, Heiz- und Kühlkurve HK1, Mischer-Öffnung HK1
 (`HeatingCircuit_MixerPosition`; Mischer-Modus/-Konfig/-Laufzeit sind für
-Benutzerlevel 10 gesperrt), Saison-Außentemperatur, Anwesenheit (`System_IsPresent`, schreibbar, am
+Benutzerlevel 10 gesperrt), Saison-Außentemperatur, Störsollwert Heizen,
+Verdichter-Blockierung (WANDA, einziger Web-Datenpunkt an der WANDA außer den
+Leistungen), Alarmzustand (`GlobalAlarmFlag`), Anwesenheit (`System_IsPresent`, schreibbar, am
 Wärmepumpenmanager = DeviceId Null-GUID → eigenes Gerät `DeviceKey.MANAGER`).
 
 Lesen immer mit `IgnoreErrors: true` (wie die Web-UI): sonst kippt ein einziger
@@ -192,6 +206,9 @@ nennenswerte Unterschiede zwischen Web und Modbus.
 | `EcoODU_CurrentPowerInverterHeating` / `…Twe` / `…Cooling` | Akt. elektr. Leistung Heizen/TWE/Kühlen | R | W 109–111 | Web (Haken), sonst Modbus | wie oben; TWE-Auflösung noch nicht gemessen |
 | `EcoODU_CurrentPowerInverterPV` / `…HeatingPV` / `…TwePV` / `…CoolingPV` | Akt. elektr. Leistung (…) PV | R | – | später | PV-Anteil der el. Leistung, nur Web |
 | `EcoODU_PvIsActive` | Status PV Modulation | R | W 300 | Modbus | |
+| `EcoODU_CompressorBlockState` | Status Blockierung Verdichter | R | – | **Web** | Enum 0–9 (Grund); intern Register 2120, über Modbus TCP nicht lesbar; W 200 zeigt nur „blockiert“ |
+| `EcoODU_OperationHoursCompressor` | Betriebsstunden - Verdichter | R | W 152 | Modbus | trotz Name = Laufzeit seit letztem Start |
+| `EcoODU_Oelheizung` | Ölheizung | R | – | – | |
 | `EcoODU_RequestedPowerHeating` / `…Twe` / `…Cooling` | Leistungsanforderung Heizen/TWE/Kühlen | R | – | später | nur Web |
 
 **Hydrobox**
@@ -232,6 +249,9 @@ nennenswerte Unterschiede zwischen Web und Modbus.
 | `EcoIDU_OneTimeTweSetpoint` | Sollwert Einmalladung TWE | RW | H 104 | Modbus | |
 | `EcoIDU_TweEnableUser` | TWE aktivieren | RW | – | später | |
 | `EcoIDU_ErrorSetpointTwe` | Störsollwert TWE | RW | – | später | |
+| `EcoIDU_ErrorSetpointHeating` | Störsollwert Heizen | RW | – | **Web** (`number`) | 0–85 °C, Web-UI ganze Grad |
+| `EcoIDU_HeatingEnableUser` / `EcoIDU_CoolingEnableUser` | Heizung / Kühlung aktivieren | RW | – | – | |
+| `EcoIDU_HeatingSetpoint` / `EcoIDU_CoolingSetpoint` | Solltemperatur Heiz-/Kühlspeicher | R | H 2 / H 51 | Modbus | |
 | `EcoIDU_RoomPanelDeviceIdTwe` | Zuordnung RBG TWE | RW (UL30) | – | – | Installateur |
 | `EcoIDU_Tsensor1`…`4`, `…5` (T1), `…8`, `EcoIDU_TwSensor` | AI1–AI4, T1, AI8, Tw (IBH) | R | H 250–254, 257, 258 | Modbus (opt-in) | |
 | `EcoIDU_StateDigitalInput1`…`7` | DI1–DI7 Status | R | – | später | Digitaleingänge, nur Web |
@@ -244,6 +264,7 @@ nennenswerte Unterschiede zwischen Web und Modbus.
 
 | WellKnownName | Anzeige (Web) | Zugriff | Modbus | Angebunden | Notiz |
 |---|---|---|---|---|---|
+| `GlobalAlarmFlag` | Alarmzustand | R (UL30 schreiben) | – | **Web** (`sensor`, Enum 0–3) | Interne Statuswerte; 0 keine Alarme, 1 Info, 2 Warnung, 3 Fehler |
 | `System_IsPresent` | Anwesenheitsstatus | RW | – | **Web** (`switch`) | versteckt unter System-Einstellungen → Interne Statuswerte |
 | `System_SoftwareUpdateState` | Softwareupdate Status | R | – | **Web** (`sensor`, Enum 0–9) | Seite „Update“; Web-UI schreibt beim Öffnen der Seite `InitiateApplicationUpdate` = true, wenn Status ≠ 0 → startet das Update! |
 | `System_DownloadProgress` / `System_SoftwareUpdateInfo` | Downloadfortschritt / Softwareupdate Info | R | – | **Web** (`sensor`) | % bzw. Text (leer ohne Update); Info standardmäßig deaktiviert |

@@ -22,6 +22,8 @@ from .entity import BoeschEntity, BoeschWebEntity, FineCurveEntity, assign_entit
 from .fine_curve import FineCurveCoordinator
 from .registers import DeviceKey, Kind, Reg
 from .web_client import (
+    DP_COMPRESSOR_BLOCK_STATE,
+    DP_GLOBAL_ALARM,
     DP_HK1_MIXER_POSITION,
     DP_SEASON_OUTDOOR_TEMPERATURE,
     DP_UPDATE_INFO,
@@ -76,6 +78,8 @@ async def async_setup_entry(
         entities.append(BoeschWebUpdateState(web, entry))
         entities.append(BoeschWebUpdateProgress(web, entry))
         entities.append(BoeschWebUpdateInfo(web, entry))
+        entities.append(BoeschWebAlarmState(web, entry))
+        entities.append(BoeschWebCompressorBlock(web, entry))
         for device, key in _FIRMWARE.items():
             entities.append(BoeschWebFirmware(web, entry, device, key))
     if fine := entry.runtime_data.fine:
@@ -201,6 +205,29 @@ class BoeschWebFirmware(BoeschWebEntity, SensorEntity):
         return None if value is None else str(value)
 
 
+class BoeschWebEnumSensor(BoeschWebEntity, SensorEntity):
+    """Web-Datenpunkt mit Zahlencode, als Klartext (Zustände: `_states`)."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _states: dict[int, str]
+
+    def __init__(
+        self,
+        coordinator: BoeschWebCoordinator,
+        entry: ConfigEntry,
+        key: str,
+        config_id: str,
+        device: DeviceKey,
+    ) -> None:
+        super().__init__(coordinator, entry, key, config_id, device)
+        self._attr_options = list(self._states.values())
+
+    @property
+    def native_value(self) -> str | None:
+        value = self._value
+        return None if value is None else self._states.get(int(value))
+
+
 # Softwareupdate-Status (PossibleValues "UpdateState" der Firmware IFM 1.6.5.44).
 UPDATE_STATES = {
     0: "up_to_date",
@@ -216,26 +243,17 @@ UPDATE_STATES = {
 }
 
 
-class BoeschWebUpdateState(BoeschWebEntity, SensorEntity):
+class BoeschWebUpdateState(BoeschWebEnumSensor):
     """Softwareupdate-Status des Wärmepumpenmanagers (Seite "Update")."""
 
-    _attr_device_class = SensorDeviceClass.ENUM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_options = list(UPDATE_STATES.values())
+    _states = UPDATE_STATES
 
     def __init__(self, coordinator: BoeschWebCoordinator, entry: ConfigEntry) -> None:
         super().__init__(
-            coordinator,
-            entry,
-            "boesch_wpm_update_status",
-            DP_UPDATE_STATE,
+            coordinator, entry, "boesch_wpm_update_status", DP_UPDATE_STATE,
             DeviceKey.MANAGER,
         )
-
-    @property
-    def native_value(self) -> str | None:
-        value = self._value
-        return None if value is None else UPDATE_STATES.get(int(value))
 
 
 class BoeschWebUpdateProgress(BoeschWebEntity, SensorEntity):
@@ -277,6 +295,50 @@ class BoeschWebUpdateInfo(BoeschWebEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         return self._value or None
+
+
+# Alarmzustand der Anlage (PossibleValues "GlobalAlarmFlag", IFM 1.6.5.94).
+ALARM_STATES = {0: "none", 1: "info", 2: "warning", 3: "error"}
+
+
+class BoeschWebAlarmState(BoeschWebEnumSensor):
+    """Alarmzustand des Wärmepumpenmanagers (System-Einstellungen → Interne Statuswerte)."""
+
+    _states = ALARM_STATES
+
+    def __init__(self, coordinator: BoeschWebCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(
+            coordinator, entry, "boesch_wpm_alarmzustand", DP_GLOBAL_ALARM,
+            DeviceKey.MANAGER,
+        )
+
+
+# Grund der Verdichter-Blockierung (PossibleValues "ODU_Compressor_Block").
+# EQ = Energiequelle (Außenluft), Ladekreis = Kreis WANDA <-> Hydrobox.
+COMPRESSOR_BLOCK_STATES = {
+    0: "none",
+    1: "source_high_heating",
+    2: "source_low_heating",
+    3: "return_high_heating",
+    4: "return_low_heating",
+    5: "source_high_cooling",
+    6: "source_low_cooling",
+    7: "return_high_cooling",
+    8: "return_low_cooling",
+    9: "low_flow",
+}
+
+
+class BoeschWebCompressorBlock(BoeschWebEnumSensor):
+    """Grund einer Verdichter-Blockierung (WANDA-Status zeigt nur "blockiert")."""
+
+    _states = COMPRESSOR_BLOCK_STATES
+
+    def __init__(self, coordinator: BoeschWebCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(
+            coordinator, entry, "boesch_wanda_verdichter_blockierung",
+            DP_COMPRESSOR_BLOCK_STATE, DeviceKey.WANDA,
+        )
 
 
 class FineCurveSetpoint(FineCurveEntity, SensorEntity):

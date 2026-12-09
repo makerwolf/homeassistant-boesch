@@ -19,6 +19,7 @@ from .fine_curve import (
 )
 from .registers import Kind, Reg
 from .web_client import (
+    DP_ERROR_SETPOINT_HEATING,
     DP_HK1_COOLING_CURVE,
     DP_HK1_FIXED_SETPOINT_COOLING,
     DP_HK1_FIXED_SETPOINT_HEATING,
@@ -57,6 +58,7 @@ async def async_setup_entry(
                 DP_HK1_FIXED_SETPOINT_COOLING, 5.0, 30.0,
             )
         )
+        entities.append(BoeschWebErrorSetpoint(web, entry))
         entities.extend(
             BoeschWebCurvePoint(web, entry, DP_HK1_HEATING_CURVE, "heizkurve", x)
             for x in CURVE_X
@@ -140,6 +142,38 @@ class BoeschWebFixedSetpoint(BoeschWebEntity, NumberEntity):
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_write(
             self._config_id, TYPE_SINGLE, round_setpoint(value)
+        )
+
+
+class BoeschWebErrorSetpoint(BoeschWebEntity, NumberEntity):
+    """Störsollwert Heizen: Puffer-Soll, solange die Wärmepumpe auf Störung ist.
+
+    Laut Web-Oberfläche niedriger als der normale Sollwert wählen, damit ein
+    Ausfall am kühleren Haus auffällt. Grenzen und ganze Grad wie dort.
+    """
+
+    _attr_mode = NumberMode.BOX
+    _attr_device_class = NumberDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_native_min_value = 0.0
+    _attr_native_max_value = 85.0
+    _attr_native_step = 1.0
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: BoeschWebCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(
+            coordinator, entry, "boesch_hb_stoersollwert_heizen",
+            DP_ERROR_SETPOINT_HEATING,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        value = self._value
+        return None if value is None else float(value)
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self.coordinator.async_write(
+            self._config_id, TYPE_SINGLE, float(round(value))
         )
 
 

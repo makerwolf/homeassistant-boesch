@@ -10,6 +10,9 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.boesch.const import CONF_WEB_PASSWORD, CONF_WEB_POWER
 from custom_components.boesch.web_client import (
+    DP_COMPRESSOR_BLOCK_STATE,
+    DP_ERROR_SETPOINT_HEATING,
+    DP_GLOBAL_ALARM,
     DP_HK1_COOLING_CURVE,
     DP_HK1_FIXED_SETPOINT_HEATING,
     DP_HK1_HEATING_CURVE,
@@ -51,6 +54,9 @@ def web_values(fake_web):
         (MANAGER_DEVICE_ID, DP_UPDATE_STATE): 2,
         (MANAGER_DEVICE_ID, DP_UPDATE_PROGRESS): 37,
         (MANAGER_DEVICE_ID, DP_UPDATE_INFO): "",
+        (MANAGER_DEVICE_ID, DP_GLOBAL_ALARM): 2,
+        (WP, DP_COMPRESSOR_BLOCK_STATE): 9,
+        (HB, DP_ERROR_SETPOINT_HEATING): 32.0,
     })
     return fake_web
 
@@ -87,6 +93,26 @@ async def test_web_entities(hass, fake_modbus, web_values, config_entry) -> None
     assert hass.states.get("sensor.boesch_wpm_update_info") is None
     curve = hass.states.get("number.boesch_hb_hk1_heizkurve_m20").attributes
     assert curve["friendly_name"] == "Bösch Hydrobox HC1 heating curve at -20 °C"
+    # Alarmzustand (Manager), Verdichter-Blockierung (WANDA), Störsollwert (Hydrobox).
+    assert _state(hass, "sensor.boesch_wpm_alarmzustand") == "warning"
+    assert _state(hass, "sensor.boesch_wanda_verdichter_blockierung") == "low_flow"
+    assert _state(hass, "number.boesch_hb_stoersollwert_heizen") == "32.0"
+
+
+async def test_web_without_wanda(hass, fake_modbus, web_values, config_entry) -> None:
+    """Fehlt die WANDA in der Geräteliste, bleibt nur ihr Web-Sensor leer."""
+    devices = web_values.async_get_devices
+
+    async def without_wanda(self):
+        return [d for d in await devices(self) if d["Address"] != "40"]
+
+    web_values.async_get_devices = without_wanda
+    try:
+        await _setup(hass, config_entry)
+    finally:
+        web_values.async_get_devices = devices
+    assert _state(hass, "sensor.boesch_wanda_verdichter_blockierung") == "unavailable"
+    assert _state(hass, "sensor.boesch_wpm_alarmzustand") == "warning"
 
 
 async def test_web_update_info(hass, fake_modbus, web_values, config_entry) -> None:
@@ -131,6 +157,22 @@ async def test_web_writes(hass, fake_modbus, web_values, config_entry) -> None:
     # Anwesenheit wird an den Manager (Null-GUID) geschrieben, nicht an die Hydrobox.
     assert (MANAGER_DEVICE_ID, DP_SYSTEM_IS_PRESENT, TYPE_BOOLEAN, False) in client.writes
     assert (MANAGER_DEVICE_ID, DP_SYSTEM_IS_PRESENT, TYPE_BOOLEAN, True) in client.writes
+
+
+async def test_error_setpoint_write(hass, fake_modbus, web_values, config_entry) -> None:
+    """Störsollwert in ganzen Grad wie die Web-UI, an die Hydrobox."""
+    await _setup(hass, config_entry)
+    state = hass.states.get("number.boesch_hb_stoersollwert_heizen")
+    assert (state.attributes["min"], state.attributes["max"]) == (0.0, 85.0)
+    assert state.attributes["step"] == 1.0
+    await hass.services.async_call(
+        "number", "set_value",
+        {"entity_id": "number.boesch_hb_stoersollwert_heizen", "value": 28},
+        blocking=True,
+    )
+    assert web_values.instances[0].writes[-1] == (
+        HB, DP_ERROR_SETPOINT_HEATING, TYPE_SINGLE, 28.0
+    )
 
 
 async def test_fixed_setpoint_tenths(hass, fake_modbus, web_values, config_entry) -> None:

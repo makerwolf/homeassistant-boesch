@@ -212,6 +212,9 @@
       },
       "hb_hk1_sofort_anhebung": {
         "name": "HC1 instant boost"
+      },
+      "hb_stoersollwert_heizen": {
+        "name": "Fault setpoint heating"
       }
     },
     "select": {
@@ -594,6 +597,30 @@
       },
       "hb_hk1_fein_festwert": {
         "name": "HC1 calculated fixed setpoint"
+      },
+      "wpm_alarmzustand": {
+        "name": "Alarm state",
+        "state": {
+          "none": "No alarms",
+          "info": "Info",
+          "warning": "Warning",
+          "error": "Error"
+        }
+      },
+      "wanda_verdichter_blockierung": {
+        "name": "Compressor block",
+        "state": {
+          "none": "Not blocked",
+          "source_high_heating": "Air inlet too warm (heating)",
+          "source_low_heating": "Air inlet too cold (heating)",
+          "return_high_heating": "Return too warm (heating)",
+          "return_low_heating": "Return too cold (heating)",
+          "source_high_cooling": "Air inlet too warm (cooling)",
+          "source_low_cooling": "Air inlet too cold (cooling)",
+          "return_high_cooling": "Return too warm (cooling)",
+          "return_low_cooling": "Return too cold (cooling)",
+          "low_flow": "Flow too low in charging circuit"
+        }
       }
     },
     "switch": {

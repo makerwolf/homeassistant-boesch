@@ -23,6 +23,9 @@ from .const import DOMAIN, MAX_BLOCK_GAP, MAX_BLOCK_SIZE
 from .modbus_client import BoeschModbusClient, ModbusError
 from .registers import DeviceKey, Reg
 from .web_client import (
+    DP_COMPRESSOR_BLOCK_STATE,
+    DP_ERROR_SETPOINT_HEATING,
+    DP_GLOBAL_ALARM,
     DP_HK1_COOLING_CURVE,
     DP_HK1_FIXED_SETPOINT_COOLING,
     DP_HK1_FIXED_SETPOINT_HEATING,
@@ -60,12 +63,17 @@ WEB_DATAPOINTS_HYDROBOX = [
     DP_HK1_COOLING_CURVE,
     DP_HK1_MIXER_POSITION,
     DP_SEASON_OUTDOOR_TEMPERATURE,
+    DP_ERROR_SETPOINT_HEATING,
 ]
 WEB_DATAPOINTS_MANAGER = [
     DP_SYSTEM_IS_PRESENT,
     DP_UPDATE_STATE,
     DP_UPDATE_PROGRESS,
     DP_UPDATE_INFO,
+    DP_GLOBAL_ALARM,
+]
+WEB_DATAPOINTS_WANDA = [
+    DP_COMPRESSOR_BLOCK_STATE,
 ]
 
 # Hochauflösende Leistung (Option): Modbus-Register-Key -> Web-Datenpunkt.
@@ -251,11 +259,11 @@ def firmware_key(device: DeviceKey) -> str:
 
 
 class BoeschWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Coordinator für die Webinterface-Datenpunkte (Hydrobox + Wärmepumpenmanager).
+    """Coordinator für die Webinterface-Datenpunkte (Hydrobox, WANDA, Manager).
 
     Daten: {DatapointConfigId: Value} plus {firmware_key(Gerät): Version}.
-    Die Geräteliste wird bei jedem Poll neu gelesen: daraus kommen die DeviceId
-    der Hydrobox (über ihre Modbus-Adresse; der Manager hat immer die
+    Die Geräteliste wird bei jedem Poll neu gelesen: daraus kommen die DeviceIds
+    von Hydrobox und WANDA (über ihre Modbus-Adresse; der Manager hat immer die
     Null-GUID) sowie Seriennummer und Firmware fürs Device-Registry und die
     Firmware-Sensoren - so fällt auch ein Update im laufenden Betrieb auf.
     """
@@ -279,6 +287,8 @@ class BoeschWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._entry_id = entry.entry_id
         self._unit_by_device = unit_by_device
         self._device_id: str | None = None
+        # DeviceIds der Geräte im Webinterface (aus der Geräteliste).
+        self._device_ids: dict[DeviceKey, str] = {}
         # Geräteliste des x-center (für Geräteinfo und Diagnostics).
         self.devices: list[dict[str, Any]] = []
 
@@ -292,6 +302,8 @@ class BoeschWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data.update(
                 await self._client.async_read(MANAGER_DEVICE_ID, WEB_DATAPOINTS_MANAGER)
             )
+            if wanda := self._device_ids.get(DeviceKey.WANDA):
+                data.update(await self._client.async_read(wanda, WEB_DATAPOINTS_WANDA))
         except WebAuthError as err:
             # Passwort geändert: HA startet daraufhin den Reauth-Flow.
             raise ConfigEntryAuthFailed(
@@ -332,9 +344,11 @@ class BoeschWebCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise WebError("Hydrobox nicht im Webinterface gefunden")
 
         registry = dr.async_get(self.hass)
+        self._device_ids = {}
         for key, address in self._addresses().items():
             if (device := by_address.get(address)) is None:
                 continue
+            self._device_ids[key] = str(device["DeviceId"])
             registry.async_get_or_create(
                 config_entry_id=self._entry_id,
                 identifiers={(DOMAIN, f"{self._entry_id}_{key.value}")},

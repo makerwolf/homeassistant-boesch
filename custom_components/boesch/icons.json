@@ -50,6 +50,9 @@
       },
       "hb_hk1_sofort_anhebung": {
         "default": "mdi:rocket-launch"
+      },
+      "hb_stoersollwert_heizen": {
+        "default": "mdi:thermometer-alert"
       }
     },
     "select": {
@@ -165,6 +168,16 @@
       },
       "hb_hk1_fein_festwert": {
         "default": "mdi:thermometer-lines"
+      },
+      "wpm_alarmzustand": {
+        "default": "mdi:alert-outline",
+        "state": {
+          "none": "mdi:check-circle-outline",
+          "error": "mdi:alert-circle"
+        }
+      },
+      "wanda_verdichter_blockierung": {
+        "default": "mdi:pump-off"
       }
     },
     "switch": {
