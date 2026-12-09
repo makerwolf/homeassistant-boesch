@@ -169,8 +169,8 @@ nur bei ≥ 0,1 K Unterschied. Die Sofort-Anhebung kommt danach dazu (bis 45 °C
 und geht an Rampe und Filter vorbei. Grenzen, Rampe und Schreibabstand stehen
 unter *Konfigurieren → Feine Heizkurve*.
 
-Gehalten wird (nichts geschrieben, Rampe pausiert) bei Warmwasser und Abtauen
-(außer Sofort-Anhebung), ohne Außentemperatur oder Webinterface. Stellt jemand
+Gehalten wird (nichts geschrieben, Rampe pausiert) beim Abtauen (außer
+Sofort-Anhebung), ohne Außentemperatur oder Webinterface. Stellt jemand
 am Gerät den Heizmodus um, schaltet sich die Steuerung ab, ohne zurückzuschalten.
 Genauso, wenn der Festwert von außen geändert wird – im Webinterface, über
 `number.boesch_hb_hk1_festwert` oder von einer zweiten

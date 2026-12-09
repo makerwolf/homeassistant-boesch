@@ -323,19 +323,16 @@ async def test_boost_max(hass, plant, config_entry) -> None:
 # ---- Halten ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("status", "reason"), [(2, "hot_water"), (5, "defrost")])
-async def test_hold_during_hot_water_and_defrost(
-    hass, plant, config_entry, status, reason
-) -> None:
+async def test_hold_during_defrost(hass, plant, config_entry) -> None:
     fine = await _setup(hass, config_entry)
     await _activate(hass, plant[1])
     t0 = fine.last_write
     await _set(hass, "number.boesch_hb_hk1_fein_parallel", 1.0)
-    plant[0].registers[(WANDA, 200)] = status
+    plant[0].registers[(WANDA, 200)] = 5
     await _refresh_all(config_entry)
 
     await _run(hass, fine, t0 + timedelta(minutes=30))
-    assert fine.hold_reason == reason
+    assert fine.hold_reason == "defrost"
     assert _festwert_writes(plant[1]) == []
     # Rampe pausiert, sonst käme danach ein großer Schritt auf einmal.
     assert fine.ramp_value == pytest.approx(32.7)
@@ -343,6 +340,21 @@ async def test_hold_during_hot_water_and_defrost(
     # Sofort-Anhebung geht trotzdem raus.
     await _set(hass, "number.boesch_hb_hk1_sofort_anhebung", 2.0)
     assert _festwert_writes(plant[1]) == [34.7]
+
+
+async def test_no_hold_during_hot_water(hass, plant, config_entry) -> None:
+    """Warmwasser: Heizkreis steht ohnehin, Festwert wird weiter nachgeführt."""
+    fine = await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    t0 = fine.last_write
+    await _set(hass, "number.boesch_hb_hk1_fein_parallel", 1.0)
+    plant[0].registers[(WANDA, 200)] = 2
+    await _refresh_all(config_entry)
+
+    await _run(hass, fine, t0 + timedelta(minutes=30))
+    assert fine.hold_reason is None
+    assert fine.ramp_value == pytest.approx(33.3)
+    assert _festwert_writes(plant[1]) == [33.3]
 
 
 async def test_hold_without_outdoor_temperature(hass, plant, config_entry) -> None:

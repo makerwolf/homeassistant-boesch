@@ -5,6 +5,11 @@
 
 ## [Unreleased]
 
+- **Feine Heizkurve:** Während der Warmwasserbereitung wird der Festwert jetzt
+  weiter der Außentemperatur nachgeführt (bisher pausierte die Kurve). Nach
+  der Ladung stimmt der Vorlauf-Soll damit sofort, statt erst über die Rampe
+  aufzuholen. Beim Abtauen wird weiterhin gehalten.
+
 ## [2026.11.4] – Feine Heizkurve & Heizkurven-Karte
 
 Die Bösch-Heizkurve lässt sich nur in ganzen Grad einstellen – Stützpunkte

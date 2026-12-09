@@ -16,7 +16,7 @@ Rechenweg (einmal pro Minute):
   4. Ausgabe = Rampe + Sofort-Anhebung (eigenes Maximum), auf 0,1 gerundet.
   5. Schreibfilter: nur bei >= 0,1 K Unterschied und frühestens 10 min nach
      dem letzten Schreiben; eine geänderte Sofort-Anhebung geht sofort raus.
-  6. Halten (nichts schreiben, Rampe pausiert) bei Warmwasser/Abtauen, ohne
+  6. Halten (nichts schreiben, Rampe pausiert) beim Abtauen, ohne
      Außentemperatur oder Webinterface, und wenn am Gerät jemand den
      Heizmodus umgestellt hat (dann schaltet sich die Steuerung ab).
 """
@@ -85,8 +85,10 @@ VERIFY_DELAY = timedelta(minutes=3)
 # Heizmodus HK1 (Web-Datenpunkt), siehe select.HEIZMODUS.
 MODE_CURVE = 0
 MODE_FIXED = 1
-# WANDA-Status (W 200), bei denen gehalten wird.
-HOLD_STATUS = {2: "hot_water", 5: "defrost"}
+# WANDA-Status (W 200), bei denen gehalten wird. Warmwasser bewusst nicht:
+# der Heizkreis steht dabei ohnehin, und so ist der Festwert nach der Ladung
+# schon nachgeführt, statt die Rampe erst dann aufholen zu lassen.
+HOLD_STATUS = {5: "defrost"}
 
 # Modbus-Keys, die die Steuerung liest.
 KEY_OUTDOOR = "boesch_hb_aussentemperatur_gemittelt"

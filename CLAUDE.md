@@ -273,7 +273,9 @@ Festwert-Modus **nicht** – HK1-Soll (H 152) und Puffer-Soll (H 2) = Festwert
 exakt, `abweichung_hk1_soll` 0 (0,1 nur bis zum nächsten Modbus-Poll). Daher
 `number.boesch_hb_hk1_parallel` bei aktiver feiner Kurve wirkungslos → feine
 PV/Zuschlag nutzen. HA-Neustart (STOP-Write, Wiederaufnahme) und Halten bei
-TWE am 2026-11-20 beobachtet; Abtauen noch nicht.
+TWE am 2026-11-20 beobachtet; Abtauen noch nicht. Seit 2026-11-20 kein
+Halten mehr bei TWE (Heizkreis steht ohnehin, Festwert wird nachgeführt), nur
+noch beim Abtauen.
 
 Fremd-Schreiber-Erkennung: weicht der Festwert am Gerät ≥ 0,05 K von
 `last_written` ab → `foreign_write`, abschalten ohne Moduswechsel (wie
