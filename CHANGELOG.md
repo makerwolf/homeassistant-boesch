@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [2026.12.1] – Feine Heizkurve übersteht „Neu laden“
+
 - **Feine Heizkurve:** bleibt jetzt eingeschaltet, wenn die Integration neu
   geladen wird – auch nach einem neuen Web-Passwort (erneute Anmeldung) oder
   einem per DHCP erkannten IP-Wechsel. Bisher war sie danach stillschweigend
