@@ -227,8 +227,7 @@ Mit Web-Passwort zeigen die Geräte außerdem **Seriennummer und Firmware**;
 *Diagnose*, Saison-Schwellen, PV-Sollwerte und Kurven-Stützpunkte unter
 *Konfiguration*. Zwei selten gebrauchte Sensoren werden **deaktiviert**
 angelegt und lassen sich in den Entity-Einstellungen einschalten:
-`sensor.boesch_wanda_laufzeit_seit_start` und `sensor.boesch_hb_hkp2_laufzeit`
-(Register 301 ist in der Doku mehrfach vergeben, siehe unten).
+`sensor.boesch_wanda_laufzeit_seit_start` und `sensor.boesch_hb_hkp2_laufzeit`.
 
 Wer HK2, den externen WEZ, einen Fühlereingang oder das Web-Passwort wieder
 abschaltet, bekommt die zugehörigen Entities (und ggf. das Gerät
@@ -410,6 +409,9 @@ Zwei weitere per Verlauf verifizierte Abweichungen von der Doku:
   Binärsensor „Verdichter läuft" wird daher aus der **elektrischen Leistung**
   (> 0) abgeleitet.
 - **Heizkreispumpen-Laufzeit** (300/301) ist in **Minuten**, nicht Stunden.
+- **Hydrobox 301** ist in der Doku dreifach vergeben (Pumpe 2, ext. WEZ 1-1,
+  ext. WEZ 1-2). Real: 301 = Heizkreispumpe 2, 302/303 = Laufzeiten ext. WEZ
+  1-1/1-2 (mit „Externer Wärmeerzeuger vorhanden“ eingeblendet).
 
 ## Bekannte Einschränkungen
 
@@ -417,8 +419,6 @@ Zwei weitere per Verlauf verifizierte Abweichungen von der Doku:
   auch andere Bösch- oder Kermi-Geräte, werden nicht unterstützt.
 - **Modbus schneidet Leistungen auf 0,1 kW ab** (el. Leistung im Mittel
   ~3,5 % zu niedrig). Abhilfe: hochauflösende Leistung übers Webinterface.
-- Hydrobox-Register **301** ist in der Bösch-Doku dreifach vergeben (Pumpe 2,
-  ext. WEZ) – reale Belegung noch zu klären.
 - **Außentemperatur:** die Doku nennt 275/276, je nach Anlage liegt sie auf
   einem AI-Eingang (z. B. AI8) – über die konfigurierbaren Fühlereingänge
   abbildbar.

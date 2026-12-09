@@ -41,7 +41,7 @@ Zehntel). Unabhängig bestätigt durch
 
 - **`uint16` statt `int16`** nur bei Werten, die nie negativ werden und den
   Bereich brauchen: WANDA 152 (Laufzeit), WANDA 301 (PV-Leistung), Hydrobox
-  300/301 (Pumpenlaufzeiten).
+  300–303 (Pumpen-/WEZ-Laufzeiten).
 - **`min_value`/`max_value` kappen** (`value < min → min`), sie filtern nicht.
   Deshalb nur, wo der Bereich laut Doku oder physikalisch feststeht: Enums auf
   ihre dokumentierten Bereiche, COP 0–20, Leistungen 0–100 kW, Temperaturen
@@ -124,10 +124,7 @@ Release:
 
 ## Offene Punkte
 
-1. **Register 301 Hydrobox** ist in der Bösch-Doku *dreifach* vergeben
-   (Heizkreispumpe 2, Ext. WEZ 1-1, Ext. WEZ 1-2). Vermutlich 302/303 —
-   bei Bösch nachfragen.
-2. **TWE-Leistung im Web**: Auflösung während einer TWE-Ladung messen
+1. **TWE-Leistung im Web**: Auflösung während einer TWE-Ladung messen
    (`scripts/web_probe.py --host <ip> --watch 600 --twe`).
 
 ## Webinterface (Kermi x-center)
@@ -225,7 +222,7 @@ nennenswerte Unterschiede zwischen Web und Modbus.
 | `HeatingCircuit_OffsetTroja` / `…TrojaEnabled` | Externe Parallelverschiebung HK1 | RW (UL30) | – | – | Installateur |
 | `HeatingCircuit_RoomPanelDeviceId` | Zuordnung RBG HK1 | RW (UL30) | – | – | Installateur |
 | `HeatingCircuit_OperatingHoursPump` | Heizkreispumpe 1 Laufzeit | R | H 300 | Modbus | |
-| (ohne) | Ext. WEZ 1-1 / 1-2 / 1-3 Laufzeit | R | H 301? | – | Bösch-Doku vergibt 301 dreifach (siehe Offene Punkte) |
+| (ohne) | Ext. WEZ 1-1 / 1-2 Laufzeit | R | H 302 / 303 | Modbus (WEZ opt-in) | Bösch-Doku vergibt 301 dreifach; 2026-11-22 gemessen: 301 = HKP2, 302/303 antworten, 304 nicht. Einheit (min) bei Wert 0 noch unverifiziert; für 1-3 kein Register |
 | `EcoIDU_HeatingTemperatureActual` | Isttemperatur Heizspeicher | R | H 1 | Modbus | |
 | `EcoIDU_CoolingTemperatureActual` | Isttemperatur Kühlspeicher | R | H 50 | Modbus | |
 | `EcoIDU_TweTemperatureActual` | Isttemperatur TWE | R | H 100 | Modbus | |

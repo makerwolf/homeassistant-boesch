@@ -86,8 +86,7 @@ def test_register_model_consistent() -> None:
     """Eindeutige Keys und Adressen je Gerät, nur 16-Bit-Datentypen."""
     keys = [r.key for r in REGISTERS]
     assert len(keys) == len(set(keys))
-    # Ausnahme: Hydrobox 301 ist in der Bösch-Doku mehrfach vergeben (CLAUDE.md).
-    addresses = [(r.device, r.address) for r in REGISTERS if r.address != 301]
+    addresses = [(r.device, r.address) for r in REGISTERS]
     assert len(addresses) == len(set(addresses))
     for reg in REGISTERS:
         assert reg.data_type in ("int16", "uint16"), reg.key

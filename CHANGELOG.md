@@ -9,6 +9,9 @@
   weiter der Außentemperatur nachgeführt (bisher pausierte die Kurve). Nach
   der Ladung stimmt der Vorlauf-Soll damit sofort, statt erst über die Rampe
   aufzuholen. Beim Abtauen wird weiterhin gehalten.
+- **Externer Wärmeerzeuger:** neue Laufzeit-Sensoren für Ext. WEZ 1-1 und 1-2
+  (Hydrobox-Register 302/303), eingeblendet mit „Externer Wärmeerzeuger
+  vorhanden“.
 
 ## [2026.11.4] – Feine Heizkurve & Heizkurven-Karte
 

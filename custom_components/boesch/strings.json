@@ -377,6 +377,12 @@
       "hb_hkp2_laufzeit": {
         "name": "Heizkreispumpe 2 Laufzeit"
       },
+      "hb_wez1_laufzeit": {
+        "name": "Ext. WEZ 1-1 Laufzeit"
+      },
+      "hb_wez2_laufzeit": {
+        "name": "Ext. WEZ 1-2 Laufzeit"
+      },
       "hb_kuehlspeicher_ist": {
         "name": "Kühlspeicher Ist"
       },

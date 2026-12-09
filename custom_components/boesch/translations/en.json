@@ -377,6 +377,12 @@
       "hb_hkp2_laufzeit": {
         "name": "Heating circuit pump 2 runtime"
       },
+      "hb_wez1_laufzeit": {
+        "name": "Ext. heat generator 1-1 runtime"
+      },
+      "hb_wez2_laufzeit": {
+        "name": "Ext. heat generator 1-2 runtime"
+      },
       "hb_kuehlspeicher_ist": {
         "name": "Cooling buffer actual"
       },

@@ -368,11 +368,21 @@ REGISTERS += [
         poll_group=POLL_HOURS, data_type="uint16", unit="min",
         device_class="duration", state_class="total_increasing", min_value=0.0,
         entity_category="diagnostic"),
-    # Doku vergibt 301 dreifach (HKP2, Ext.WEZ1-1, Ext.WEZ1-2) - bei Bösch prüfen.
     Reg("boesch_hb_hkp2_laufzeit", H, 301,
         poll_group=POLL_HOURS, data_type="uint16", unit="min",
         device_class="duration", state_class="total_increasing", min_value=0.0,
         entity_category="diagnostic", enabled_default=False),
+    # Die Bösch-Doku vergibt 301 dreifach; real sind es 301 (HKP2), 302 und 303
+    # (Ext. WEZ 1-1/1-2), 304 antwortet nicht (gemessen 2026-11-22). Einheit
+    # wie 300/301 angenommen, bei 0 noch nicht verifizierbar.
+    Reg("boesch_hb_wez1_laufzeit", H, 302,
+        poll_group=POLL_HOURS, data_type="uint16", unit="min",
+        device_class="duration", state_class="total_increasing", min_value=0.0,
+        entity_category="diagnostic", feature=FEATURE_WEZ),
+    Reg("boesch_hb_wez2_laufzeit", H, 303,
+        poll_group=POLL_HOURS, data_type="uint16", unit="min",
+        device_class="duration", state_class="total_increasing", min_value=0.0,
+        entity_category="diagnostic", feature=FEATURE_WEZ),
 ]
 
 
