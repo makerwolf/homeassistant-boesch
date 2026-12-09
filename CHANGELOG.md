@@ -5,6 +5,28 @@
 
 ## [Unreleased]
 
+- **Feine Heizkurve:** bleibt jetzt eingeschaltet, wenn die Integration neu
+  geladen wird – auch nach einem neuen Web-Passwort (erneute Anmeldung) oder
+  einem per DHCP erkannten IP-Wechsel. Bisher war sie danach stillschweigend
+  aus und das Gerät regelte wieder nach der Bösch-Kurve. Wird die Integration
+  deaktiviert und später wieder aktiviert, schaltet sie sich ebenfalls von
+  selbst wieder ein (außer der Heizmodus wurde inzwischen am Gerät umgestellt).
+- **Feine Heizkurve:** Eine laufende Sofort-Anhebung wird bei einer
+  Optionsänderung sofort herausgenommen, statt über Stunden mit der Rampe
+  abzuklingen.
+- **Feine Heizkurve:** Ausschalten des bereits ausgeschalteten Schalters
+  ändert den Heizmodus am Gerät nicht mehr.
+- Schlägt das Laden einer Plattform fehl (z. B. nach einem Home-Assistant-
+  Update), behalten deren Entities ihre Namen, IDs und Deaktivierungen.
+- Behebt die Log-Warnung „has an update listener and should use it for
+  scheduling a reload“ (angekündigt als Fehler ab Home Assistant 2026.12).
+- Der Diagnose-Download nennt bei einem Verbindungsfehler jetzt die Ursache
+  (bisher nur „UpdateFailed()“); die IP-Adresse bleibt geschwärzt.
+- Kleinere Korrekturen: Gerät löschen bei nicht geladener Integration endet
+  nicht mehr mit „Unbekannter Fehler“; nach einem gescheiterten Setup bleibt
+  keine Modbus-Verbindung offen; unerwartete Fehler bei der Einrichtung stehen
+  mit Details im Log.
+
 ## [2026.12.0] – Alarmzustand, Verdichter-Blockierung & WEZ-Laufzeiten
 
 - **Feine Heizkurve:** Während der Warmwasserbereitung wird der Festwert jetzt

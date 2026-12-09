@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_DHCP, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 
 from custom_components.boesch.const import DOMAIN
 
@@ -125,6 +128,32 @@ async def test_first_refresh_failed_closes_client(hass, fake_modbus, config_entr
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
     assert fake_modbus.instances
     assert all(client.closed for client in fake_modbus.instances)
+
+
+async def test_dhcp_ip_change_reloads_once(hass, fake_modbus, config_entry) -> None:
+    """Neue IP per DHCP: nur der Update-Listener lädt neu, nicht auch der Flow."""
+    config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(config_entry, unique_id="aa:bb:cc:dd:ee:ff")
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_DHCP},
+        data=DhcpServiceInfo(ip="192.0.2.99", hostname="xcenter", macaddress="aabbccddeeff"),
+    )
+    await hass.async_block_till_done()
+    assert [client.host for client in fake_modbus.instances] == ["192.0.2.10", "192.0.2.99"]
+
+
+async def test_late_setup_error_closes_client(hass, fake_modbus, config_entry) -> None:
+    """Auch ein Fehler nach dem ersten Refresh lässt keine Verbindung offen."""
+    with patch(
+        "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
+        side_effect=RuntimeError("kaputt"),
+    ):
+        await _setup(hass, config_entry)
+    assert config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert fake_modbus.instances[0].closed
 
 
 async def test_unload_closes_client(hass, fake_modbus, config_entry) -> None:

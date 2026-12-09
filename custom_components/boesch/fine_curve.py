@@ -202,6 +202,9 @@ class FineCurveCoordinator(DataUpdateCoordinator[None]):
         self.points: list[float] | None = None
         self.parallel = 0.0
         self.active = False
+        # Beim Entladen auf "Kurve" zurückgestellt; das nächste Setup schaltet
+        # wieder ein (siehe async_release).
+        self._resume = False
         # Flüchtig: nach einem Neustart 0, Automationen setzen sie neu.
         self.zuschlag = 0.0
         self.boost = 0.0
@@ -228,6 +231,7 @@ class FineCurveCoordinator(DataUpdateCoordinator[None]):
                 self.points = [float(p) for p in points]
             self.parallel = float(data.get("parallel", 0.0))
             self.active = bool(data.get("active", False))
+            self._resume = bool(data.get("resume", False))
         self._try_initialize_points()
         assert self.config_entry is not None
         self.config_entry.async_on_unload(
@@ -236,7 +240,12 @@ class FineCurveCoordinator(DataUpdateCoordinator[None]):
 
     async def _async_save(self) -> None:
         await self._store.async_save(
-            {"points": self.points, "parallel": self.parallel, "active": self.active}
+            {
+                "points": self.points,
+                "parallel": self.parallel,
+                "active": self.active,
+                "resume": self._resume,
+            }
         )
 
     def _try_initialize_points(self) -> bool:
@@ -282,54 +291,103 @@ class FineCurveCoordinator(DataUpdateCoordinator[None]):
         _LOGGER.info("Feine Heizkurve: Festwert beim Beenden auf %s °C gesetzt", value)
 
     async def async_release(self) -> None:
-        """Integration wird entladen oder die Option abgeschaltet: zurück auf Kurve."""
+        """Integration wird entladen oder die Option abgeschaltet: zurück auf Kurve.
+
+        "War aktiv" bleibt vorgemerkt: nach "Neu laden" oder dem Wiedereinschalten
+        der Integration schaltet sich die feine Kurve von selbst wieder ein.
+        """
         if not self.active:
             return
         try:
-            await self.async_deactivate()
+            await self.async_deactivate(resume=True)
         except HomeAssistantError as err:
             _LOGGER.warning("Feine Heizkurve: Heizmodus nicht zurückgestellt: %s", err)
+
+    async def async_drop_boost(self) -> None:
+        """Vor dem Neu laden ohne Moduswechsel: Sofort-Anhebung herausnehmen.
+
+        Sie ist flüchtig und danach 0. Ohne diesen Schreibvorgang bliebe sie im
+        Festwert stehen und würde nur über die Rampe abgebaut.
+        """
+        if self.active and self.boost > 0:
+            await self.async_set_boost(0.0)
 
     # ---- Bedienung ------------------------------------------------------------
 
     async def async_activate(self) -> None:
         """Sprungfrei einschalten: Festwert = aktueller HK1-Soll, dann "fixed"."""
         async with self._lock:
-            if not self._try_initialize_points():
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN, translation_key="fine_curve_not_ready"
-                )
-            setpoint = self._modbus(KEY_HK1_SETPOINT)
-            if setpoint is None or not self._web_ok():
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN, translation_key="fine_curve_not_ready"
-                )
-            value = round_setpoint(setpoint)
-            await self._web.async_write(DP_HK1_FIXED_SETPOINT_HEATING, TYPE_SINGLE, value)
-            await self._web.async_write(DP_HK1_HEATING_WATER_MODE, TYPE_INT32, MODE_FIXED)
-            # Frisch lesen, sonst sähe der nächste Durchlauf noch "curve".
-            await self._web.async_refresh()
-            now = dt_util.utcnow()
-            self.active = True
-            self.ramp_value = value
-            self.output = value
-            self.last_written = value
-            self.last_write = now
-            self._last_tick = now
-            self._verify_at = now + VERIFY_DELAY
-            self.hold_reason = None
-            await self._async_save()
-            ir.async_delete_issue(self.hass, DOMAIN, ISSUE_STOPPED)
-            _LOGGER.info("Feine Heizkurve aktiv, Start bei %s °C", value)
+            await self._async_activate(dt_util.utcnow())
         self.async_update_listeners()
 
-    async def async_deactivate(self) -> None:
-        """Ausschalten: Heizmodus zurück auf "curve"."""
+    async def _async_activate(self, now: datetime) -> None:
+        """Einschalten; Aufruf nur unter Lock."""
+        if not self._try_initialize_points():
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fine_curve_not_ready"
+            )
+        setpoint = self._modbus(KEY_HK1_SETPOINT)
+        if setpoint is None or not self._web_ok():
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="fine_curve_not_ready"
+            )
+        value = round_setpoint(setpoint)
+        await self._web.async_write(DP_HK1_FIXED_SETPOINT_HEATING, TYPE_SINGLE, value)
+        await self._web.async_write(DP_HK1_HEATING_WATER_MODE, TYPE_INT32, MODE_FIXED)
+        # Frisch lesen, sonst sähe der nächste Durchlauf noch "curve".
+        await self._web.async_refresh()
+        self.active = True
+        self._resume = False
+        self.ramp_value = value
+        self.output = value
+        self.last_written = value
+        self.last_write = now
+        self._last_tick = now
+        self._verify_at = now + VERIFY_DELAY
+        self.hold_reason = None
+        await self._async_save()
+        ir.async_delete_issue(self.hass, DOMAIN, ISSUE_STOPPED)
+        _LOGGER.info("Feine Heizkurve aktiv, Start bei %s °C", value)
+
+    async def async_deactivate(self, *, resume: bool = False) -> None:
+        """Ausschalten: Heizmodus zurück auf "curve".
+
+        Ist die Steuerung schon aus, bleibt der Heizmodus am Gerät unberührt
+        (er kann dort bewusst auf "Festwert" oder "Aus" stehen). `resume`
+        merkt vor, dass das nächste Setup wieder einschaltet (Entladen).
+        """
         async with self._lock:
-            await self._web.async_write(DP_HK1_HEATING_WATER_MODE, TYPE_INT32, MODE_CURVE)
+            if self.active:
+                await self._web.async_write(
+                    DP_HK1_HEATING_WATER_MODE, TYPE_INT32, MODE_CURVE
+                )
+            elif not self._resume:
+                return
             self._set_inactive()
+            self._resume = resume
             await self._async_save()
         self.async_update_listeners()
+
+    async def _async_resume(self, now: datetime) -> str | None:
+        """Nach dem Entladen wieder einschalten; liefert den Grund fürs Warten.
+
+        Nur, wenn der Heizmodus noch auf "curve" steht, wie beim Entladen
+        hinterlassen. Hat ihn inzwischen jemand umgestellt, bleibt die
+        Steuerung aus.
+        """
+        mode = (self._web.data or {}).get(DP_HK1_HEATING_WATER_MODE)
+        if not self._web_ok() or mode is None:
+            return "resume_pending"
+        if int(mode) != MODE_CURVE:
+            self._resume = False
+            await self._async_save()
+            return None
+        try:
+            await self._async_activate(now)
+        except HomeAssistantError as err:
+            _LOGGER.debug("Feine Heizkurve: Wiedereinschalten noch nicht möglich: %s", err)
+            return "resume_pending"
+        return None
 
     async def _async_stop(self, reason: str, placeholders: dict[str, str]) -> None:
         """Selbst abschalten (ohne Moduswechsel) und in Reparaturen melden."""
@@ -349,6 +407,7 @@ class FineCurveCoordinator(DataUpdateCoordinator[None]):
 
     def _set_inactive(self) -> None:
         self.active = False
+        self._resume = False
         self.ramp_value = None
         self._verify_at = None
         self._boost_pending = False
@@ -407,6 +466,9 @@ class FineCurveCoordinator(DataUpdateCoordinator[None]):
         else:
             self.base = interpolate(self.points, outdoor)
             self.target = self._clamp(self.base + self.parallel + self.zuschlag)
+        if self._resume and not self.active:
+            if (reason := await self._async_resume(now)) is not None:
+                return reason
         if not self.active:
             # Zum Vergleich vor dem Einschalten: was geschrieben würde.
             self.output = None if self.target is None else round_setpoint(self.target)

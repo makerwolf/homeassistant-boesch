@@ -93,13 +93,16 @@ async def test_user_connect_refused(hass, fake_modbus) -> None:
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-async def test_user_unknown_error(hass, fake_modbus) -> None:
+async def test_user_unknown_error(hass, fake_modbus, caplog) -> None:
     with patch(
         "custom_components.boesch.config_flow._test_connection",
-        side_effect=RuntimeError,
+        side_effect=RuntimeError("kaputt"),
     ):
         result = await _user(hass, USER_INPUT)
     assert result["errors"] == {"base": "unknown"}
+    # Mit Traceback im Log, sonst ist "unbekannt" nicht zu diagnostizieren.
+    assert "Unerwarteter Fehler beim Verbindungstest" in caplog.text
+    assert "RuntimeError: kaputt" in caplog.text
 
 
 async def test_user_duplicate_host(hass, fake_modbus, config_entry) -> None:

@@ -47,7 +47,9 @@ def assign_entity_ids(
     (deren IDs werden per async_migrate_entry umgezogen).
 
     Vorgemerkte Entities überleben das Aufräumen verwaister Registry-Einträge
-    nach dem Setup (siehe __init__._async_remove_stale)."""
+    nach dem Setup (siehe __init__._async_remove_stale); aufgeräumt wird nur
+    in Plattformen, die sich hier gemeldet haben."""
+    entry.runtime_data.platforms.add(platform)
     for entity in entities:
         if entity.unique_id:
             entity.entity_id = f"{platform}.{entity.unique_id}"

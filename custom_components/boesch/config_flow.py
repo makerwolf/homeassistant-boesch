@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -65,6 +66,8 @@ from .fine_curve import fine_curve_enabled
 from .modbus_client import BoeschModbusClient, ModbusError
 from .registers import AI_INPUTS
 from .web_client import BoeschWebClient, WebAuthError, WebError
+
+_LOGGER = logging.getLogger(__name__)
 
 # WANDA-Statusregister — dient als Verbindungs-/Erreichbarkeitstest.
 _TEST_ADDRESS = 200
@@ -145,7 +148,8 @@ class BoeschConfigFlow(ConfigFlow, domain=DOMAIN):
             )
         except ModbusError:
             return "cannot_connect"
-        except Exception:  # noqa: BLE001
+        except Exception:
+            _LOGGER.exception("Unerwarteter Fehler beim Verbindungstest")
             return "unknown"
         return None
 
@@ -193,7 +197,10 @@ class BoeschConfigFlow(ConfigFlow, domain=DOMAIN):
         """
         host = discovery_info.ip
         await self.async_set_unique_id(format_mac(discovery_info.macaddress))
-        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        # Neu laden übernimmt der Update-Listener in __init__.
+        self._abort_if_unique_id_configured(
+            updates={CONF_HOST: host}, reload_on_update=False
+        )
 
         # Manuell angelegte Entries haben keine MAC: über die IP erkennen und
         # die MAC nachtragen, damit spätere IP-Wechsel erkannt werden.
@@ -256,9 +263,16 @@ class BoeschConfigFlow(ConfigFlow, domain=DOMAIN):
             ):
                 errors["base"] = error
             else:
-                return self.async_update_reload_and_abort(
+                # Geänderte Optionen lädt der Update-Listener in __init__ neu
+                # (ein zweiter Reload von hier schaltete die feine Heizkurve
+                # ab). Bei unverändertem Passwort feuert er nicht; dann selbst
+                # neu laden, weil der Web-Coordinator nach dem Auth-Fehler
+                # nicht mehr pollt.
+                if not self.hass.config_entries.async_update_entry(
                     entry, options={**entry.options, CONF_WEB_PASSWORD: password}
-                )
+                ):
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_abort(reason="reauth_successful")
 
         return self.async_show_form(
             step_id="reauth_confirm",

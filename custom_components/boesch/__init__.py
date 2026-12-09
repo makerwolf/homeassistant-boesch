@@ -6,7 +6,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
@@ -74,6 +74,8 @@ class BoeschRuntimeData:
     fine: FineCurveCoordinator | None = None
     # (Plattform, unique_id) aller angelegten Entities (assign_entity_ids).
     entity_keys: set[tuple[str, str]] = field(default_factory=set)
+    # Plattformen, deren Setup seine Entities gemeldet hat (assign_entity_ids).
+    platforms: set[str] = field(default_factory=set)
     # Neu laden wegen geänderter Optionen (kein echtes Entladen).
     reloading: bool = False
 
@@ -92,6 +94,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: BoeschConfigEntry) -> bo
             translation_placeholders={"host": host, "port": str(port)},
         )
 
+    try:
+        await _async_setup_runtime(hass, entry, client)
+    except BaseException:
+        # Sonst bliebe nach einem gescheiterten Setup (auch bei jedem Retry)
+        # eine TCP-Verbindung offen – Modbus-Gateways erlauben oft nur wenige
+        # gleichzeitig.
+        await client.async_close()
+        raise
+    return True
+
+
+async def _async_setup_runtime(
+    hass: HomeAssistant, entry: BoeschConfigEntry, client: BoeschModbusClient
+) -> None:
+    """Coordinators, Webinterface, feine Heizkurve und Plattformen einrichten."""
+    host: str = entry.data[CONF_HOST]
     unit_by_device = {
         DeviceKey.WANDA: entry.data.get(CONF_WANDA_ADDRESS, DEFAULT_WANDA_ADDRESS),
         DeviceKey.HYDROBOX: entry.data.get(
@@ -135,13 +153,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BoeschConfigEntry) -> bo
             # Die Leistungsregister 104-111 liegen in der LIVE-Gruppe.
             web_power if group == POLL_LIVE else None,
         )
-        try:
-            await coordinator.async_config_entry_first_refresh()
-        except Exception:
-            # Sonst bliebe bei jedem Setup-Retry eine TCP-Verbindung offen –
-            # Modbus-Gateways erlauben oft nur wenige gleichzeitig.
-            await client.async_close()
-            raise
+        await coordinator.async_config_entry_first_refresh()
         coordinators[group] = coordinator
 
     # Web-Entities für Einstellungen ohne Modbus-Register. Fehler hier
@@ -178,7 +190,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: BoeschConfigEntry) -> bo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _async_remove_stale(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
-    return True
 
 
 def _async_remove_stale(hass: HomeAssistant, entry: BoeschConfigEntry) -> None:
@@ -188,10 +199,17 @@ def _async_remove_stale(hass: HomeAssistant, entry: BoeschConfigEntry) -> None:
     abschaltet, bekommt die zugehörigen Entities nicht mehr angelegt; ohne
     Aufräumen blieben sie als "nicht verfügbar" stehen. Danach fallen Geräte
     ohne Entities weg (z. B. der Wärmepumpenmanager ohne Webinterface).
+
+    Einträge einer Plattform, deren Setup gescheitert ist, bleiben stehen: HA
+    fängt solche Fehler ab und loggt sie nur, die Entities fehlen dann bloß
+    vorübergehend und dürfen ihre Registry-Einstellungen nicht verlieren.
     """
     keys = entry.runtime_data.entity_keys
+    platforms = entry.runtime_data.platforms
     ent_reg = er.async_get(hass)
     for reg_entry in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if reg_entry.domain not in platforms:
+            continue
         if (reg_entry.domain, reg_entry.unique_id) not in keys:
             _LOGGER.debug("Entferne verwaiste Entity %s", reg_entry.entity_id)
             ent_reg.async_remove(reg_entry.entity_id)
@@ -207,7 +225,13 @@ def _async_remove_stale(hass: HomeAssistant, entry: BoeschConfigEntry) -> None:
 async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: BoeschConfigEntry, device: dr.DeviceEntry
 ) -> bool:
-    """Gerät manuell löschen erlauben, solange keine aktive Entity daran hängt."""
+    """Gerät manuell löschen erlauben, solange keine aktive Entity daran hängt.
+
+    Ist der Entry nicht geladen (z. B. Wärmepumpe nicht erreichbar), ist
+    unbekannt, welche Entities aktiv wären: dann ablehnen.
+    """
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
     keys = entry.runtime_data.entity_keys
     return not any(
         (reg_entry.domain, reg_entry.unique_id) in keys
@@ -251,14 +275,19 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: BoeschConfigEntry) -> bool:
     """Config-Entry entladen.
 
-    Die feine Heizkurve schaltet dabei auf "Kurve" zurück, außer beim Neu laden
-    nach einer Optionsänderung, die sie anlässt (sonst gäbe es jedes Mal einen
-    Sprung Kurve -> Festwert). Ein HA-Neustart entlädt nicht; dafür sorgt der
-    STOP-Listener im FineCurveCoordinator.
+    Die feine Heizkurve schaltet dabei auf "Kurve" zurück und merkt sich, dass
+    sie aktiv war (das nächste Setup schaltet wieder ein). Ausnahme: Neu laden
+    nach einer Optionsänderung, die sie anlässt - dann bleibt der Heizmodus
+    stehen (sonst gäbe es jedes Mal einen Umweg Festwert -> Kurve -> Festwert),
+    nur eine Sofort-Anhebung wird herausgenommen. Ein HA-Neustart entlädt
+    nicht; dafür sorgt der STOP-Listener im FineCurveCoordinator.
     """
     runtime = entry.runtime_data
-    if runtime.fine and not (runtime.reloading and fine_curve_enabled(entry.options)):
-        await runtime.fine.async_release()
+    if runtime.fine:
+        if runtime.reloading and fine_curve_enabled(entry.options):
+            await runtime.fine.async_drop_boost()
+        else:
+            await runtime.fine.async_release()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         await entry.runtime_data.client.async_close()

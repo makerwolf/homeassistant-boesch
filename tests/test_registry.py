@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -10,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.boesch import async_remove_config_entry_device
 from custom_components.boesch.const import CONF_ENABLE_HK2, CONF_WEB_PASSWORD, DOMAIN
 from custom_components.boesch.diagnostics import async_get_config_entry_diagnostics
+from custom_components.boesch.modbus_client import ModbusError
 
 from .conftest import WANDA
 
@@ -87,6 +90,23 @@ async def test_disabled_feature_removes_entities(hass, fake_modbus, config_entry
     assert registry.async_get("sensor.boesch_wanda_laufzeit_seit_start") is not None
 
 
+async def test_failed_platform_keeps_entities(hass, fake_modbus, config_entry) -> None:
+    """Scheitert eine Plattform, wird in ihr nicht aufgeräumt (sonst wären
+    Umbenennungen und Deaktivierungen aller ihrer Entities weg)."""
+    await _setup(hass, config_entry, **{CONF_ENABLE_HK2: True})
+    registry = er.async_get(hass)
+
+    with patch(
+        "custom_components.boesch.sensor.async_setup_entry",
+        side_effect=RuntimeError("kaputt"),
+    ):
+        await _set_options(hass, config_entry, **{CONF_ENABLE_HK2: False})
+    assert registry.async_get("sensor.boesch_hb_hk1_status") is not None
+    assert registry.async_get("sensor.boesch_hb_hk2_status") is not None
+    # Die übrigen Plattformen räumen normal auf.
+    assert registry.async_get("select.boesch_hb_hk2_betriebsart") is None
+
+
 async def test_web_off_removes_manager(hass, fake_modbus, fake_web, config_entry) -> None:
     await _setup(hass, config_entry, **{CONF_WEB_PASSWORD: "pw"})
     assert _device(hass, config_entry, "manager") is not None
@@ -107,6 +127,10 @@ async def test_remove_device(hass, fake_modbus, config_entry) -> None:
     )
     assert await async_remove_config_entry_device(hass, config_entry, orphan)
 
+    # Nicht geladen: sauber ablehnen statt mit AttributeError abzubrechen.
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    assert not await async_remove_config_entry_device(hass, config_entry, orphan)
+
 
 async def test_diagnostics(hass, fake_modbus, fake_web, config_entry) -> None:
     fake_modbus.registers[(WANDA, 50)] = 352
@@ -123,3 +147,18 @@ async def test_diagnostics(hass, fake_modbus, fake_web, config_entry) -> None:
     assert {d["Serial"] for d in devices} == {"**REDACTED**"}
     assert {d["SoftwareVersion"] for d in devices} >= {"1.1.1.20"}
     assert "geheim" not in repr(diag)
+    assert live["last_exception"] is None
+
+
+async def test_diagnostics_error_text(hass, fake_modbus, config_entry) -> None:
+    """Fehler eines Coordinators mit Meldung und Ursache, Host geschwärzt."""
+    await _setup(hass, config_entry)
+    error = ModbusError("Verbindung zu 192.0.2.10:502 fehlgeschlagen")
+    with patch.object(fake_modbus, "read_block", side_effect=error):
+        await config_entry.runtime_data.coordinators["live"].async_refresh()
+    diag = await async_get_config_entry_diagnostics(hass, config_entry)
+
+    text = diag["coordinators"]["live"]["last_exception"]
+    assert text.startswith("UpdateFailed: Modbus error: Verbindung zu")
+    assert "Ursache: ModbusError(" in text
+    assert "192.0.2.10" not in repr(diag)

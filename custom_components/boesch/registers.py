@@ -10,9 +10,9 @@ mit Faktor 0.1. Das ist falsch: das Gerät liefert je 1 Register (16 Bit). Daher
 durchgängig int16 + scale 0.1 (uint16 nur wo nie negativ + Bereich nötig).
 
 Das `writable`-Flag markiert die in der Bösch-Liste als R/W dokumentierten
-Register. In Phase 1 (read-only) werden daraus noch KEINE number/select/switch-
-Entities erzeugt — das Flag ist bereits gesetzt, damit der spätere Schritt ein
-reines "Plattform aktivieren" ist.
+Register. Welche Entity daraus wird, bestimmt `kind`: NUMBER/SELECT/SWITCH
+erzeugen sofort eine schreibbare Entity, WATER_HEATER wird von der
+water_heater-Entity bedient.
 """
 
 from __future__ import annotations

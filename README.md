@@ -192,6 +192,10 @@ feine Kurve aus.
 Beim Beenden von Home Assistant wird der Festwert ohne Zuschlag und
 Sofort-Anhebung geschrieben, damit keine Anhebung stehen bleibt. Entladen der
 Integration oder Abschalten der Option stellt den Heizmodus zurück auf „Kurve“.
+Nach „Neu laden“ oder dem Wiederaktivieren der Integration schaltet sich die
+feine Kurve von selbst wieder ein – außer der Heizmodus wurde inzwischen am
+Gerät umgestellt. Bei einer Optionsänderung bleibt der Heizmodus auf
+„Festwert“; eine laufende Sofort-Anhebung wird dabei herausgenommen.
 **Die Parallelverschiebung am Gerät (`number.boesch_hb_hk1_parallel`) wirkt
 nicht, solange die feine Heizkurve aktiv ist.** Im Festwert-Modus übernimmt das
 Gerät den Festwert unverändert als HK1-Soll (und Heizspeicher-Soll). Stattdessen

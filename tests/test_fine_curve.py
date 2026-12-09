@@ -250,6 +250,18 @@ async def test_deactivate_back_to_curve(hass, plant, config_entry) -> None:
     assert not fine.active
 
 
+async def test_turn_off_when_inactive_keeps_mode(hass, plant, config_entry) -> None:
+    """Schon aus: der Heizmodus am Gerät (hier bewusst "Aus") bleibt unberührt."""
+    await _setup(hass, config_entry)
+    plant[1].values[(HB, DP_HK1_HEATING_WATER_MODE)] = 2
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": "switch.boesch_hb_hk1_feinkurve_aktiv"},
+        blocking=True,
+    )
+    assert _writes(plant[1]) == []
+    assert plant[1].values[(HB, DP_HK1_HEATING_WATER_MODE)] == 2
+
+
 # ---- Rampe und Schreibfilter -----------------------------------------------------------
 
 
@@ -481,6 +493,87 @@ async def test_unload_back_to_curve(hass, plant, config_entry) -> None:
     assert (DP_HK1_HEATING_WATER_MODE, 0) in _writes(plant[1])
 
 
+async def test_reload_resumes(hass, plant, config_entry, hass_storage) -> None:
+    """Neu laden: über "Kurve" entladen, danach von selbst wieder aktiv."""
+    await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert [v for cid, v in _writes(plant[1]) if cid == DP_HK1_HEATING_WATER_MODE] == [0, 1]
+    fine = config_entry.runtime_data.fine
+    assert fine.active
+    assert fine.hold_reason is None
+    assert hass.states.get("switch.boesch_hb_hk1_feinkurve_aktiv").state == "on"
+    data = hass_storage[f"boesch.fine_curve.{config_entry.entry_id}"]["data"]
+    assert (data["active"], data["resume"]) == (True, False)
+
+
+async def test_no_resume_if_mode_changed_meanwhile(hass, plant, config_entry) -> None:
+    """Während die Integration entladen war, am Gerät umgestellt: aus bleiben."""
+    await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    plant[1].values[(HB, DP_HK1_HEATING_WATER_MODE)] = 2
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    fine = config_entry.runtime_data.fine
+    assert not fine.active
+    assert fine.hold_reason == "inactive"
+    assert plant[1].instances[-1].writes == []
+    assert plant[1].values[(HB, DP_HK1_HEATING_WATER_MODE)] == 2
+
+
+async def test_resume_waits_for_web(hass, plant, config_entry) -> None:
+    """Webinterface beim Setup nicht erreichbar: später wieder einschalten."""
+    await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    await hass.config_entries.async_unload(config_entry.entry_id)
+    plant[1].error = True
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    fine = config_entry.runtime_data.fine
+    assert not fine.active
+    assert fine.hold_reason == "resume_pending"
+
+    plant[1].error = False
+    await config_entry.runtime_data.web.async_refresh()
+    await fine.async_refresh()
+    assert fine.active
+
+
+async def test_reauth_keeps_fine_curve(hass, plant, config_entry) -> None:
+    """Neues Web-Passwort: genau ein Reload, ohne Umweg über "Kurve"."""
+    await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    result = await config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_WEB_PASSWORD: "neu"}
+    )
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+    assert len(plant[0].instances) == 2  # Setup + ein Reload
+    assert DP_HK1_HEATING_WATER_MODE not in [cid for cid, _ in _writes(plant[1])]
+    assert config_entry.runtime_data.fine.active
+
+
+async def test_reauth_same_password_reloads(hass, plant, config_entry) -> None:
+    """Passwort unverändert: kein Update-Listener, also selbst neu laden."""
+    await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    result = await config_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_WEB_PASSWORD: "pw"}
+    )
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+
+    assert len(plant[0].instances) == 2
+    assert config_entry.runtime_data.fine.active
+
+
 async def test_option_off_back_to_curve(hass, plant, config_entry) -> None:
     await _setup(hass, config_entry)
     await _activate(hass, plant[1])
@@ -503,6 +596,24 @@ async def test_options_change_keeps_fixed(hass, plant, config_entry) -> None:
     await hass.async_block_till_done()
     assert (HB, DP_HK1_HEATING_WATER_MODE, TYPE_INT32, 0) not in client.writes
     assert config_entry.runtime_data.fine.active
+
+
+async def test_options_change_drops_boost(hass, plant, config_entry) -> None:
+    """Die Sofort-Anhebung ist nach dem Neu laden 0, also vorher herausnehmen."""
+    await _setup(hass, config_entry)
+    await _activate(hass, plant[1])
+    await _set(hass, "number.boesch_hb_hk1_sofort_anhebung", 3.0)
+    assert _festwert_writes(plant[1]) == [35.7]
+    hass.config_entries.async_update_entry(
+        config_entry,
+        options={**config_entry.options, CONF_WEB_POWER: True},
+    )
+    await hass.async_block_till_done()
+
+    assert _festwert_writes(plant[1]) == [35.7, 32.7]
+    fine = config_entry.runtime_data.fine
+    assert fine.active
+    assert fine.ramp_value == pytest.approx(32.7)
 
 
 async def test_stop_writes_without_offsets(hass, plant, config_entry) -> None:

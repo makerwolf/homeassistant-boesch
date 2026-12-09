@@ -84,7 +84,9 @@ Web-Poll neu gelesen, dazu Firmware-Sensoren `*_firmware` je Gerät),
 `configuration_url`, `Reg.entity_category`/`Reg.enabled_default`, Aufräumen
 verwaister Entities/Geräte nach dem Setup (`_async_remove_stale` gegen
 `runtime_data.entity_keys`, gefüllt von `assign_entity_ids` – neue Entities
-deshalb immer darüber anlegen, sonst werden sie beim nächsten Start gelöscht),
+deshalb immer darüber anlegen, sonst werden sie beim nächsten Start gelöscht;
+aufgeräumt wird nur in Plattformen aus `runtime_data.platforms`, damit eine
+gescheiterte Plattform ihre Registry-Einträge behält),
 `async_remove_config_entry_device`, Doku-Abschnitte im README.
 Bewusst ausgenommen: `dynamic-devices` (feste Hardware). `repair-issues`:
 nur die Selbstabschaltung der feinen Heizkurve (Passwort deckt Reauth ab).
@@ -283,8 +285,15 @@ als Interpolation der Bösch-Kurve über die **gemittelte** Außentemperatur
 (H 276) + H 156 (32,7 °C bei 6,5 °C), daher Vorbelegung = Kurve + H 156.
 Festwert nimmt Zehntel an (33.2 → 33.2), die Datenpunkt-Konfig hat keine
 Schrittweite. Zustand (Stützpunkte, feine PV, aktiv) im `Store`, nicht in den
-Optionen (Optionsänderung = Reload). Unload schaltet auf `curve` zurück, außer
-beim Reload aus dem Update-Listener (`runtime_data.reloading`). HA-Stop
+Optionen (Optionsänderung = Reload). Unload schaltet auf `curve` zurück und
+merkt `resume` im Store vor: das nächste Setup schaltet sprungfrei wieder ein,
+sofern der Heizmodus noch auf `curve` steht (sonst bliebe die Kurve nach jedem
+„Neu laden“ aus). Ausnahme: Reload aus dem Update-Listener
+(`runtime_data.reloading`) lässt `fixed` stehen und nimmt nur die
+Sofort-Anhebung heraus (`async_drop_boost`). Neu geladen wird deshalb **nur**
+über den Update-Listener: im Config-Flow kein `async_update_reload_and_abort`
+und DHCP mit `reload_on_update=False` – ein zweiter Reload liefe mit
+`reloading=False`. HA-Stop
 entlädt nicht → STOP-Listener schreibt Festwert ohne Zuschlag/Sofort-Anhebung.
 **Verifiziert 2026-11-20 (Nachtlauf, H 156 = 1):** H 156 wirkt im
 Festwert-Modus **nicht** – HK1-Soll (H 152) und Puffer-Soll (H 2) = Festwert
