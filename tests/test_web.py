@@ -10,6 +10,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.boesch.const import CONF_WEB_PASSWORD, CONF_WEB_POWER
 from custom_components.boesch.web_client import (
+    DP_CHARGING_CIRCUIT_PRESSURE,
     DP_COMPRESSOR_BLOCK_STATE,
     DP_ERROR_SETPOINT_HEATING,
     DP_GLOBAL_ALARM,
@@ -56,6 +57,7 @@ def web_values(fake_web):
         (MANAGER_DEVICE_ID, DP_UPDATE_INFO): "",
         (MANAGER_DEVICE_ID, DP_GLOBAL_ALARM): 2,
         (WP, DP_COMPRESSOR_BLOCK_STATE): 9,
+        (WP, DP_CHARGING_CIRCUIT_PRESSURE): 1.4,
         (HB, DP_ERROR_SETPOINT_HEATING): 32.0,
     })
     return fake_web
@@ -96,6 +98,9 @@ async def test_web_entities(hass, fake_modbus, web_values, config_entry) -> None
     # Alarmzustand (Manager), Verdichter-Blockierung (WANDA), Störsollwert (Hydrobox).
     assert _state(hass, "sensor.boesch_wpm_alarmzustand") == "warning"
     assert _state(hass, "sensor.boesch_wanda_verdichter_blockierung") == "low_flow"
+    pressure = hass.states.get("sensor.boesch_wanda_druck_ladekreis")
+    assert pressure.state == "1.4"
+    assert pressure.attributes["unit_of_measurement"] == "bar"
     assert _state(hass, "number.boesch_hb_stoersollwert_heizen") == "32.0"
 
 

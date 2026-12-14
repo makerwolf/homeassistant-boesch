@@ -60,6 +60,9 @@ DP_POWER_ELECTRIC_TWE = "54a9e57b-7739-42cd-bd5d-477d650488ba"
 DP_POWER_ELECTRIC_COOLING = "756bd7b5-7871-43a3-9bab-6c26c1d88b5c"
 # Grund einer Verdichter-Blockierung (0-9); Modbus W 200 zeigt nur "blockiert".
 DP_COMPRESSOR_BLOCK_STATE = "6d312721-a1f0-46a7-9cee-8dbeb0fb77f3"
+# Druck am Durchflusssensor im Ladekreis (bar) = Anlagendruck; nur auf der
+# Übersichtsseite der Web-UI, nicht über Modbus.
+DP_CHARGING_CIRCUIT_PRESSURE = "e34c9944-a1f9-43b2-90f9-38a1c1c82b75"
 
 # .NET-Typnamen, die die API zum Deserialisieren von Schreibwerten erwartet.
 TYPE_INT32 = "BMS.Shared.DatapointCore.DatapointValue`1[[System.Int32, mscorlib]], BMS.Shared"

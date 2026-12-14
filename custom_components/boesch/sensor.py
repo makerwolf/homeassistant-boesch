@@ -10,7 +10,12 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTemperature
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfPressure,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -22,6 +27,7 @@ from .entity import BoeschEntity, BoeschWebEntity, FineCurveEntity, assign_entit
 from .fine_curve import FineCurveCoordinator
 from .registers import DeviceKey, Kind, Reg
 from .web_client import (
+    DP_CHARGING_CIRCUIT_PRESSURE,
     DP_COMPRESSOR_BLOCK_STATE,
     DP_GLOBAL_ALARM,
     DP_HK1_MIXER_POSITION,
@@ -80,6 +86,7 @@ async def async_setup_entry(
         entities.append(BoeschWebUpdateInfo(web, entry))
         entities.append(BoeschWebAlarmState(web, entry))
         entities.append(BoeschWebCompressorBlock(web, entry))
+        entities.append(BoeschWebChargingPressure(web, entry))
         for device, key in _FIRMWARE.items():
             entities.append(BoeschWebFirmware(web, entry, device, key))
     if fine := entry.runtime_data.fine:
@@ -339,6 +346,30 @@ class BoeschWebCompressorBlock(BoeschWebEnumSensor):
             coordinator, entry, "boesch_wanda_verdichter_blockierung",
             DP_COMPRESSOR_BLOCK_STATE, DeviceKey.WANDA,
         )
+
+
+class BoeschWebChargingPressure(BoeschWebEntity, SensorEntity):
+    """Wasserdruck am Durchflusssensor im Ladekreis (= Anlagendruck).
+
+    Die Web-UI zeigt ihn in der Heizkreisübersicht; die Einheit bar steht
+    nur dort, eine Datenpunkt-Konfig liefert die Seite nicht mit.
+    """
+
+    _attr_device_class = SensorDeviceClass.PRESSURE
+    _attr_native_unit_of_measurement = UnitOfPressure.BAR
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: BoeschWebCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(
+            coordinator, entry, "boesch_wanda_druck_ladekreis",
+            DP_CHARGING_CIRCUIT_PRESSURE, DeviceKey.WANDA,
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        value = self._value
+        return None if value is None else round(float(value), 2)
 
 
 class FineCurveSetpoint(FineCurveEntity, SensorEntity):

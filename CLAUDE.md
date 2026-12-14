@@ -163,8 +163,8 @@ Eingebunden (nur was Modbus nicht hat): Heizmodus HK1 (Kurve/Festwert/Aus),
 Festwert Heizen und Kühlen HK1, Heiz- und Kühlkurve HK1, Mischer-Öffnung HK1
 (`HeatingCircuit_MixerPosition`; Mischer-Modus/-Konfig/-Laufzeit sind für
 Benutzerlevel 10 gesperrt), Saison-Außentemperatur, Störsollwert Heizen,
-Verdichter-Blockierung (WANDA, einziger Web-Datenpunkt an der WANDA außer den
-Leistungen), Alarmzustand (`GlobalAlarmFlag`), Anwesenheit (`System_IsPresent`, schreibbar, am
+Verdichter-Blockierung und Druck Ladekreis (beide WANDA, neben den Leistungen
+die einzigen Web-Datenpunkte dort), Alarmzustand (`GlobalAlarmFlag`), Anwesenheit (`System_IsPresent`, schreibbar, am
 Wärmepumpenmanager = DeviceId Null-GUID → eigenes Gerät `DeviceKey.MANAGER`).
 
 Lesen immer mit `IgnoreErrors: true` (wie die Web-UI): sonst kippt ein einziger
@@ -209,6 +209,8 @@ nennenswerte Unterschiede zwischen Web und Modbus.
 | `EcoODU_CurrentPowerInverterPV` / `…HeatingPV` / `…TwePV` / `…CoolingPV` | Akt. elektr. Leistung (…) PV | R | – | später | PV-Anteil der el. Leistung, nur Web |
 | `EcoODU_PvIsActive` | Status PV Modulation | R | W 300 | Modbus | |
 | `EcoODU_CompressorBlockState` | Status Blockierung Verdichter | R | – | **Web** | Enum 0–9 (Grund); intern Register 2120, über Modbus TCP nicht lesbar; W 200 zeigt nur „blockiert“ |
+| `EcoODU_Link_Druck_Flowmeter_Ladekreis` | (Heizkreisübersicht, ohne Menüeintrag) | R | – | **Web** (`sensor`, bar) | Anlagendruck am Durchflusssensor, 1,4 am 2026-12-08; Einheit nur aus der Übersichtsseite (`HeatingCircuitOverviewRubin`), keine Datenpunkt-Konfig im Mitschnitt |
+| `EcoODU_Link_P11_Niederdruck` / `…P12_Hochdruck` | Nieder-/Hochdruck Kältekreis | ? | – | später | IDs in `wellknown-datapoints.js`, nie gelesen – Lesbarkeit für UL10 offen |
 | `EcoODU_OperationHoursCompressor` | Betriebsstunden - Verdichter | R | W 152 | Modbus | trotz Name = Laufzeit seit letztem Start |
 | `EcoODU_Oelheizung` | Ölheizung | R | – | – | |
 | `EcoODU_RequestedPowerHeating` / `…Twe` / `…Cooling` | Leistungsanforderung Heizen/TWE/Kühlen | R | – | später | nur Web |

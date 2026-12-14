@@ -23,6 +23,7 @@ from .const import DOMAIN, MAX_BLOCK_GAP, MAX_BLOCK_SIZE
 from .modbus_client import BoeschModbusClient, ModbusError
 from .registers import DeviceKey, Reg
 from .web_client import (
+    DP_CHARGING_CIRCUIT_PRESSURE,
     DP_COMPRESSOR_BLOCK_STATE,
     DP_ERROR_SETPOINT_HEATING,
     DP_GLOBAL_ALARM,
@@ -74,6 +75,7 @@ WEB_DATAPOINTS_MANAGER = [
 ]
 WEB_DATAPOINTS_WANDA = [
     DP_COMPRESSOR_BLOCK_STATE,
+    DP_CHARGING_CIRCUIT_PRESSURE,
 ]
 
 # Hochauflösende Leistung (Option): Modbus-Register-Key -> Web-Datenpunkt.

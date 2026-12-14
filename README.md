@@ -129,6 +129,7 @@ Wärmepumpenmanager**):
 | `sensor.boesch_hb_hk1_mischer` | Mischer-Öffnung HK1 (%) |
 | `sensor.boesch_hb_saison_aussentemperatur` | Außentemperatur, nach der die Saisonumschaltung (Sommer/Winter/Kühlen) schaltet |
 | `sensor.boesch_wanda_verdichter_blockierung` | Grund einer Verdichter-Blockierung (Keine / Lufteintritt bzw. Rücklauf zu warm/kalt beim Heizen oder Kühlen / zu geringer Durchfluss Ladekreis) |
+| `sensor.boesch_wanda_druck_ladekreis` | Wasserdruck im Ladekreis in bar (Anlagendruck, wie in der Heizkreisübersicht der Web-Oberfläche) |
 | `sensor.boesch_wpm_alarmzustand` | Alarmzustand der Anlage: Keine Alarme / Info / Warnung / Fehler |
 | `switch.boesch_wpm_anwesenheit` | Anwesenheitsstatus des Wärmepumpenmanagers (an = anwesend) |
 | `sensor.boesch_wpm_update_status` | Softwareupdate-Status (Aktuell / Neue Version verfügbar / Wird heruntergeladen / …), Diagnose |

@@ -5,6 +5,10 @@
 
 ## [Unreleased]
 
+- **Webinterface:** neuer Sensor *Druck Ladekreis* (bar) an der WANDA – der
+  Anlagendruck, wie ihn die Heizkreisübersicht der Web-Oberfläche zeigt
+  (braucht das Web-Passwort).
+
 ## [2026.12.1] – Feine Heizkurve übersteht „Neu laden“
 
 - **Feine Heizkurve:** bleibt jetzt eingeschaltet, wenn die Integration neu

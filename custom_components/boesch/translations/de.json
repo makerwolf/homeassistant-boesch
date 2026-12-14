@@ -621,6 +621,9 @@
           "return_low_cooling": "Rücklauf zu kalt (Kühlen)",
           "low_flow": "Zu geringer Durchfluss Ladekreis"
         }
+      },
+      "wanda_druck_ladekreis": {
+        "name": "Druck Ladekreis"
       }
     },
     "switch": {
