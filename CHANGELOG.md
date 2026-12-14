@@ -5,6 +5,8 @@
 
 ## [Unreleased]
 
+## [2026.12.2] – Druck im Ladekreis
+
 - **Webinterface:** neuer Sensor *Druck Ladekreis* (bar) an der WANDA – der
   Anlagendruck, wie ihn die Heizkreisübersicht der Web-Oberfläche zeigt
   (braucht das Web-Passwort).
